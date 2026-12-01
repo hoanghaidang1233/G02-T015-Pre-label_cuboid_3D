@@ -253,6 +253,20 @@ Kiểm tra toàn bộ cài đặt: nạp model, chạy trên keyframe đầu ti�
 
 **Chạy xong ô 6 là đạt mốc "detector chạy được trên 1 keyframe mini".**
 
+#### Ô 6b — File mẫu cho người làm export CVAT (tuỳ chọn, 2–3 phút)
+
+Chạy model trên 39 keyframe của **scene-0061** để người làm export CVAT có file `preds_filtered.json` thật,
+dựng bộ chuyển đổi sớm mà không phải chờ tập pilot. scene-0061 là scene model đã thấy khi train, không thuộc
+tập pilot, nên kết quả chỉ để thử định dạng, **không dùng làm số liệu**.
+
+- **Đúng khi:** in ra `39 khung: {'scene-0061': 39} | tổng ... hộp`, rồi dòng
+  `Gửi file này cho người làm export CVAT: .../runs/sample-0061/preds_filtered.json`.
+- Tải file đó từ `MyDrive/A015/runs/sample-0061/` trên Drive, gửi kèm [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md)
+  (hệ toạ độ, thứ tự kích thước, góc quay).
+- Nếu ô báo `Có khung ngoài scene-0061`: **không gửi file**, báo người phụ trách (nghĩa là thứ tự keyframe
+  trong infos khác dự kiến, cần sửa `--limit`).
+- Chỉ cần chạy một lần; người làm export đã có file thì bỏ qua ô này.
+
 #### Ô 7 — Chạy trên tập pilot
 
 Chưa chạy được ở lần đầu: cần làm xong [mục D](#d-chạy-trên-tập-pilot) trước.

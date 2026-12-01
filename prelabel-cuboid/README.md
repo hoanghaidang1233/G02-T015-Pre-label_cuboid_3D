@@ -1,4 +1,4 @@
-# prelabel-cuboid
+# Prelabel-cuboid-3D
 
 **Phạm vi thư mục này:** chỉ phần model — chạy CenterPoint (OpenPCDet) **đã train sẵn** trên nuScenes v1.0-mini
 (đầy đủ hoặc đã lọc; bộ của đội là `nuscenes_vn_filtered.zip`, chỉ Singapore: 6 scene, 241 keyframe) để sinh
@@ -49,6 +49,7 @@ prelabel-cuboid/
 | **hết 1/12** | Chạy thử 1 keyframe mini | `prelabel detect --run-id smoke --all-mini --limit 1` | có `runs/smoke/preds_raw.json`, số hộp hợp lý |
 | 2/12 | Chốt `score_thresh` **trước khi xem GT**, ghi QĐ | `so-quyet-dinh.md` (repo A-015) → `score_thresh_decision` | config có mã QĐ |
 | 2/12 | Ghim checkpoint cho cả đội | `checkpoint_sha256` trong config | `detect-check` OK sha256 |
+| 2/12 | File mẫu cho người làm export CVAT (scene-0061, không phải pilot) | notebook ô 6b: `prelabel detect --run-id sample-0061 --all-mini --limit 39` | đã gửi `runs/sample-0061/preds_filtered.json` + `docs/CONVENTIONS.md` |
 | 2–6/12 | Chạy trên tập pilot (khi có `pilot_split.json`) | `prelabel detect --run-id pilot-01` | `status.json` → `detect: done`; giao `preds_filtered.json` |
 | 2–6/12 | Bảng nhạy cảm ngưỡng (mô tả) | `prelabel detect-sensitivity --run-id pilot-01` | `threshold_sensitivity.csv` |
 | **mốc 6/12** | Inference chạy xong trên tập pilot | | |
