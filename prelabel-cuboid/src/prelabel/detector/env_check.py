@@ -6,7 +6,7 @@ import importlib
 from importlib import metadata
 
 from prelabel.config import RunCfg
-from prelabel.detector.runinfo import PCDET_COMMIT, git_commit, sha256_of
+from prelabel.detector.runinfo import OFFICIAL_VAL_SCENES, PCDET_COMMIT, available_scenes, git_commit, sha256_of
 
 NUSC_DEVKIT_EXPECTED = "1.0.5"  # docs/GETTING_STARTED.md của OpenPCDet
 
@@ -78,8 +78,18 @@ def run_checks(cfg: RunCfg, with_checksum: bool = True) -> list:
     # Dữ liệu
     root = data.nusc_root / data.version
     add((root / data.version / "sample.json").exists(), "nuScenes mini", str(root))
+    if (root / data.version / "scene.json").exists():
+        avail = available_scenes(root, data.version)
+        val_ok = sorted(n for n in OFFICIAL_VAL_SCENES if avail.get(n))
+        add(bool(val_ok), "scene val có dữ liệu", f"{', '.join(val_ok) or 'không có'} "
+            f"({sum(avail.values())}/{len(avail)} scene có file LiDAR); tập pilot chỉ lấy từ các scene val này")
     infos = [root / f"nuscenes_infos_10sweeps_{s}.pkl" for s in ("train", "val")]
-    add(all(p.exists() for p in infos), "infos .pkl", "có" if all(p.exists() for p in infos) else "chạy `prelabel make-infos`")
+    if not all(p.exists() for p in infos):
+        add(False, "infos .pkl", "chạy `prelabel make-infos`")
+    else:
+        problem = next((f"{p.name}: {pr}" for p in infos for pr in [_infos_problem_of(p)] if pr), None)
+        add(problem is None, "infos .pkl", "đúng định dạng OpenPCDet" if problem is None
+            else f"{problem}: chạy `prelabel make-infos --force`")
     add(data.pilot_split.exists(), "pilot_split.json", str(data.pilot_split), warn=True)
 
     # Ngưỡng
@@ -87,6 +97,18 @@ def run_checks(cfg: RunCfg, with_checksum: bool = True) -> list:
         f"{d.score_thresh} theo {d.score_thresh_decision}" if d.score_thresh_decision else
         f"{d.score_thresh} chưa có mã QĐ (chỉ chạy được --all-mini)", warn=True)
     return out
+
+
+def _infos_problem_of(p):
+    import pickle
+
+    from prelabel.detector.infos import infos_problem
+
+    try:
+        with open(p, "rb") as f:
+            return infos_problem(pickle.load(f))
+    except Exception as e:
+        return f"không đọc được ({type(e).__name__})"
 
 
 def _spconv_version():
