@@ -66,13 +66,10 @@ của mini (0103, 0553) ở Boston nên không có trong bộ data này. Lệnh 
 Trong zip có sẵn hai file `nuscenes_infos_10sweeps_*.pkl`, nhưng chúng **không đúng định dạng OpenPCDet**
 (hộp GT chỉ có 7 cột, thứ tự kích thước khác). Ô 4 tự phát hiện và tạo lại, bạn không cần làm gì.
 
-### A1. Tài khoản nuScenes (bắt buộc, khoảng 5 phút)
+### A1. Lưu ý về dữ liệu
 
-Dữ liệu nuScenes miễn phí nhưng chỉ dùng **phi thương mại**. Bộ data của đội lấy từ nuScenes nên vẫn chịu
-điều khoản này: mỗi người dùng tự tạo tài khoản và đồng ý điều khoản, kể cả khi nhận data từ đội.
-
-1. Vào [nuscenes.org/sign-up](https://www.nuscenes.org/sign-up), tạo tài khoản, xác nhận email.
-2. Đăng nhập, vào trang [Download](https://www.nuscenes.org/nuscenes#download), đọc và **đồng ý điều khoản sử dụng**.
+Đội đã tải sẵn data, bạn **không cần** tải gì từ trang nuScenes. Chỉ cần nhớ: data lấy từ nuScenes nên chỉ dùng
+**phi thương mại**.
 
 > **Không** chia sẻ công khai dữ liệu, checkpoint hay thư mục `A015` trên Drive; không đưa chúng lên GitHub.
 > Chỉ chia sẻ `nuscenes_vn_filtered.zip` riêng cho thành viên trong đội.
