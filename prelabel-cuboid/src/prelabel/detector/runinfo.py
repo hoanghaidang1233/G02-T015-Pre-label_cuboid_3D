@@ -29,6 +29,18 @@ def check_val_scenes(token_to_scene: dict) -> None:
         raise ValueError(f"Scene không thuộc split val (checkpoint đã train trên chúng): {bad}")
 
 
+def available_scenes(data_root: Path, version: str) -> dict:
+    """Tên scene -> có file LiDAR keyframe đầu tiên trên đĩa không (đọc metadata JSON, không cần devkit).
+
+    Bộ data đã lọc (chỉ Singapore) giữ nguyên metadata của cả 10 scene mini nhưng bỏ file của scene Boston.
+    """
+    meta = data_root / version
+    load = lambda n: json.load(open(meta / f"{n}.json", encoding="utf-8"))  # noqa: E731
+    lidar_of = {sd["sample_token"]: sd["filename"] for sd in load("sample_data")
+                if sd["is_key_frame"] and "/LIDAR_TOP/" in sd["filename"]}
+    return {s["name"]: (data_root / lidar_of[s["first_sample_token"]]).exists() for s in load("scene")}
+
+
 def check_threshold_locked(decision) -> None:
     if not decision or not str(decision).strip():
         raise ValueError(

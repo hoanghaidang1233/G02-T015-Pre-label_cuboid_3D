@@ -26,25 +26,42 @@ def load_infos(info_dir: Path, max_sweeps: int) -> list:
     """Gộp infos train + val của mini.
 
     OpenPCDet chia mini thành mini_train/mini_val (val chỉ có scene-0103, 0916), không khớp 4 scene val
-    chính thức (0103, 0553, 0796, 0916), nên gộp cả hai rồi lọc theo pilot_split.json.
+    chính thức (0103, 0553, 0796, 0916), nên gộp cả hai rồi lọc theo pilot_split.json. Với bộ data đã lọc chỉ
+    Singapore, OpenPCDet bỏ các scene Boston không có file, còn val chính thức: 0796, 0916.
     """
+    from prelabel.detector.infos import infos_problem
+
     infos = []
     for split in ("train", "val"):
         p = info_dir / f"nuscenes_infos_{max_sweeps}sweeps_{split}.pkl"
         if p.exists():
             with open(p, "rb") as f:
-                infos += pickle.load(f)
+                part = pickle.load(f)
+            problem = infos_problem(part)
+            if part and problem:
+                raise ValueError(f"{p.name} không đúng định dạng OpenPCDet ({problem}). "
+                                 "Chạy `prelabel make-infos --force` để tạo lại.")
+            infos += part
     if not infos:
         raise FileNotFoundError(f"Không thấy infos trong {info_dir}. Chạy `prelabel make-infos` trước.")
     return infos
 
 
 def scenes_of(nusc_root: Path, version: str, tokens) -> dict:
-    """sample_token -> tên scene, tra bằng nuscenes-devkit (không tin trường scene trong pilot_split)."""
-    from nuscenes.nuscenes import NuScenes
+    """sample_token -> tên scene, tra trong metadata gốc sample.json / scene.json của nuScenes
+    (không tin trường scene trong pilot_split). Đọc thẳng JSON thay vì NuScenes() của devkit: nhanh hơn,
+    và không cần maps/ (bộ data đã lọc có thể không kèm bản đồ)."""
+    import json
 
-    nusc = NuScenes(version=version, dataroot=str(nusc_root / version), verbose=False)
-    return {t: nusc.get("scene", nusc.get("sample", t)["scene_token"])["name"] for t in tokens}
+    meta = nusc_root / version / version
+    with open(meta / "sample.json", encoding="utf-8") as f:
+        sample_scene = {s["token"]: s["scene_token"] for s in json.load(f)}
+    with open(meta / "scene.json", encoding="utf-8") as f:
+        scene_name = {s["token"]: s["name"] for s in json.load(f)}
+    unknown = [t for t in tokens if t not in sample_scene]
+    if unknown:
+        raise ValueError(f"{len(unknown)} sample_token không có trong {meta / 'sample.json'} (vd {unknown[:2]})")
+    return {t: scene_name[sample_scene[t]] for t in tokens}
 
 
 def _load_pcdet_cfg(cfg: RunCfg):
@@ -164,7 +181,9 @@ def _run_detect(cfg: RunCfg, cfg_path: Path, run_dir: Path, limit, all_mini) -> 
         infos = [i for i in infos if i["token"] in split_meta]
         missing = set(split_meta) - {i["token"] for i in infos}
         if missing:
-            raise RuntimeError(f"{len(missing)} sample_token trong pilot_split không có trong infos mini")
+            raise RuntimeError(
+                f"{len(missing)} sample_token trong pilot_split không có trong infos mini: keyframe không thuộc "
+                "v1.0-mini, hoặc thuộc scene đã bị lọc khỏi bộ data (bộ chỉ Singapore không có scene Boston)")
     if limit:
         infos = infos[:limit]
     token_scene = scenes_of(cfg.data.nusc_root, cfg.data.version, [i["token"] for i in infos])

@@ -87,9 +87,6 @@ def env(tmp_path, monkeypatch):
         "pcdet.models": types.SimpleNamespace(build_network=lambda **kw: FakeModel(), load_data_to_gpu=lambda b: None),
         "pcdet.utils": types.SimpleNamespace(common_utils=types.SimpleNamespace(
             create_logger=lambda p: types.SimpleNamespace(info=print, warning=print))),
-        "nuscenes": types.ModuleType("nuscenes"),
-        "nuscenes.nuscenes": types.SimpleNamespace(NuScenes=lambda **kw: types.SimpleNamespace(
-            get=lambda table, tok: {"scene_token": SCENES[tok]} if table == "sample" else {"name": tok})),
     }
     for k, v in mods.items():
         monkeypatch.setitem(sys.modules, k, v)
@@ -99,7 +96,11 @@ def env(tmp_path, monkeypatch):
 
     # Dữ liệu giả
     mini = tmp_path / "nuscenes" / "v1.0-mini"
-    mini.mkdir(parents=True)
+    (mini / "v1.0-mini").mkdir(parents=True)
+    (mini / "v1.0-mini" / "sample.json").write_text(json.dumps(
+        [{"token": t, "scene_token": "sc_" + t} for t in SCENES]))
+    (mini / "v1.0-mini" / "scene.json").write_text(json.dumps(
+        [{"token": "sc_" + t, "name": n} for t, n in SCENES.items()]))
     infos = [{"token": t, "lidar_path": f"samples/LIDAR_TOP/{t}.bin"} for t in SCENES]
     with open(mini / "nuscenes_infos_10sweeps_train.pkl", "wb") as f:
         pickle.dump(infos[2:], f)

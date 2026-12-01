@@ -1,185 +1,375 @@
 # Hướng dẫn chạy model CenterPoint trên Google Colab
 
-Code viết ở máy và commit lên GitHub. Colab chỉ dùng để **kéo code về và chạy** bằng notebook
-[`notebooks/colab_detect.ipynb`](notebooks/colab_detect.ipynb).
+Hướng dẫn này dành cho người **chưa từng dùng Colab hay OpenPCDet**. Làm đúng thứ tự từ trên xuống là chạy được.
 
-```
-Máy của bạn ──push──▶ GitHub ──clone/pull──▶ Colab (GPU T4) ──ghi kết quả──▶ Google Drive
-                                               ▲
-                     Google Drive: dữ liệu mini + checkpoint
-```
+**Bạn sẽ làm gì:** mở một notebook trên Google Colab, bấm chạy từng ô. Notebook tự cài thư viện, giải nén
+bộ data của đội, tải model CenterPoint đã train sẵn, rồi cho model tìm các vật thể (xe, người, cọc giao thông...)
+trong đám mây điểm LiDAR và vẽ hộp 3D (cuboid) quanh chúng.
+
+**Kết quả:** file `preds_filtered.json` chứa các hộp 3D (nhãn nháp), giao cho bước đưa lên CVAT.
+
+**Thời gian:** lần đầu khoảng 25–35 phút (phần lớn là chờ cài và giải nén). Những lần sau khoảng 15 phút.
 
 ## Mục lục
 
-1. [Chuẩn bị một lần](#1-chuẩn-bị-một-lần)
-2. [Chạy notebook](#2-chạy-notebook)
-3. [Đọc kết quả](#3-đọc-kết-quả)
-4. [Chạy trên tập pilot](#4-chạy-trên-tập-pilot)
-5. [Những lần sau](#5-những-lần-sau)
-6. [Gặp lỗi](#6-gặp-lỗi)
+- [0. Vài từ cần biết](#0-vài-từ-cần-biết)
+- [A. Chuẩn bị (làm một lần)](#a-chuẩn-bị-làm-một-lần)
+- [B. Chạy lần đầu](#b-chạy-lần-đầu)
+- [C. Đọc kết quả](#c-đọc-kết-quả)
+- [D. Chạy trên tập pilot](#d-chạy-trên-tập-pilot)
+- [E. Những lần sau](#e-những-lần-sau)
+- [F. Dành cho người sửa code](#f-dành-cho-người-sửa-code)
+- [G. Gặp lỗi](#g-gặp-lỗi)
 
 ---
 
-## 1. Chuẩn bị một lần
+## 0. Vài từ cần biết
 
-### 1.1. Đẩy code lên GitHub
+| Từ | Nghĩa |
+|---|---|
+| **Colab** | Google Colaboratory: chạy Python trên máy của Google, có GPU miễn phí, dùng qua trình duyệt |
+| **Notebook, ô (cell)** | Notebook là file `.ipynb` gồm nhiều ô. Ô code có nút ▶ ở bên trái; bấm là chạy ô đó |
+| **Runtime, phiên** | Máy ảo Colab cấp cho bạn. Hết phiên (đóng tab lâu, mất mạng, hết giờ) thì mọi thứ trong `/content` bị xoá |
+| **GPU T4** | Card đồ hoạ Colab cho dùng miễn phí. Model này **bắt buộc** cần GPU |
+| **Google Drive** | Nơi lưu lâu dài: dữ liệu, checkpoint và kết quả để trên Drive thì hết phiên vẫn còn |
+| **nuScenes v1.0-mini** | Bộ dữ liệu xe tự lái thu nhỏ: 10 đoạn đường (scene), mỗi đoạn 20 giây, có LiDAR và nhãn gốc. Đội dùng bản đã lọc **chỉ Singapore** (`nuscenes_vn_filtered.zip`, 6 scene), xem [mục A0](#a0-bộ-data-của-đội) |
+| **Keyframe** | Một khung hình đã có nhãn gốc, 2 khung mỗi giây (khoảng 40 khung mỗi scene) |
+| **CenterPoint, OpenPCDet** | CenterPoint là model phát hiện vật thể 3D từ LiDAR; OpenPCDet là thư viện chạy model đó |
+| **Checkpoint** | File trọng số của model đã train xong (`.pth`). Đội dùng bản có sẵn, không train lại. Chi tiết: [`checkpoints/README.md`](checkpoints/README.md) |
+| **Ngưỡng (`score_thresh`)** | Mỗi hộp model đoán có điểm tin cậy 0–1. Chỉ giữ hộp có điểm ≥ ngưỡng |
+| **GT (ground truth)** | Nhãn gốc của nuScenes, dùng làm đáp án để chấm |
+| **run-id** | Tên bạn đặt cho mỗi lần chạy; kết quả nằm trong thư mục `runs/<run-id>/` trên Drive |
 
-Notebook lấy code từ repo [G02-T015-Pre-label_cuboid_3D](https://github.com/hoanghaidang1233/G02-T015-Pre-label_cuboid_3D),
-nên code phải có trên đó trước. Chạy từ thư mục gốc của repo:
+---
 
-```powershell
-git add .
-git commit -m "Model CenterPoint chạy trên Colab"
-git push
-```
+## A. Chuẩn bị (làm một lần)
 
-Nếu đẩy lên nhánh khác `main`, nhớ tên nhánh để điền vào notebook (mục 2.1).
+### A0. Bộ data của đội
 
-### 1.2. Đưa dữ liệu và checkpoint lên Google Drive
+Đội **không** dùng nguyên bộ v1.0-mini mà dùng bản đã lọc `nuscenes_vn_filtered.zip`: giữ nguyên cấu trúc
+v1.0-mini nhưng **chỉ còn file của 6 scene ở Singapore**, bỏ 4 scene ở Boston. Thư mục `maps/` để trống
+(model không cần bản đồ).
 
-Tạo thư mục `MyDrive/A015/` trên Google Drive:
+| Scene | Nơi | Keyframe | Model đã thấy khi train? | Dùng cho |
+|---|---|---|---|---|
+| **scene-0796** | Singapore, Queenstown | 40 | **Chưa** (thuộc tập val) | **Tập pilot** |
+| **scene-0916** | Singapore, Queenstown | 41 | **Chưa** (thuộc tập val) | **Tập pilot** |
+| scene-0061 | Singapore, One North | 39 | Rồi | Chạy thử, gán tay thử để bấm giờ |
+| scene-1077 | Singapore, Holland Village (đêm) | 41 | Rồi | Chạy thử |
+| scene-1094 | Singapore, Holland Village (đêm, sau mưa) | 40 | Rồi | Chạy thử |
+| scene-1100 | Singapore, Holland Village (đêm) | 40 | Rồi | Chạy thử |
+
+Checkpoint được train trên tập *train* của nuScenes. Chạy trên scene model đã thấy sẽ ra nhãn nháp tốt
+giả tạo, nên **tập pilot chỉ được lấy từ scene-0796 và scene-0916** (tổng 81 keyframe). Hai scene val còn lại
+của mini (0103, 0553) ở Boston nên không có trong bộ data này. Lệnh chạy pilot tự từ chối scene khác.
+
+Trong zip có sẵn hai file `nuscenes_infos_10sweeps_*.pkl`, nhưng chúng **không đúng định dạng OpenPCDet**
+(hộp GT chỉ có 7 cột, thứ tự kích thước khác). Ô 4 tự phát hiện và tạo lại, bạn không cần làm gì.
+
+### A1. Tài khoản nuScenes (bắt buộc, khoảng 5 phút)
+
+Dữ liệu nuScenes miễn phí nhưng chỉ dùng **phi thương mại**. Bộ data của đội lấy từ nuScenes nên vẫn chịu
+điều khoản này: mỗi người dùng tự tạo tài khoản và đồng ý điều khoản, kể cả khi nhận data từ đội.
+
+1. Vào [nuscenes.org/sign-up](https://www.nuscenes.org/sign-up), tạo tài khoản, xác nhận email.
+2. Đăng nhập, vào trang [Download](https://www.nuscenes.org/nuscenes#download), đọc và **đồng ý điều khoản sử dụng**.
+
+> **Không** chia sẻ công khai dữ liệu, checkpoint hay thư mục `A015` trên Drive; không đưa chúng lên GitHub.
+> Chỉ chia sẻ `nuscenes_vn_filtered.zip` riêng cho thành viên trong đội.
+
+### A2. Đưa bộ data lên Google Drive (cần trống khoảng 4 GB)
+
+**Người phụ trách data, nếu chưa có file zip:** trên máy, mở thư mục cha của thư mục `nuscenes`
+(thư mục `nuscenes` chứa `v1.0-mini/`, bên trong có `samples/`, `sweeps/`, `v1.0-mini/`) → chuột phải vào
+`nuscenes` → *Compress to ZIP file* (*Nén thành tệp ZIP*) → đổi tên thành `nuscenes_vn_filtered.zip`
+(khoảng 3,3 GB). Zip bọc thêm thư mục ngoài cũng được: ô 4 tự tìm thư mục chứa `v1.0-mini/sample.json`.
+
+**Mọi người:**
+
+1. Mở [drive.google.com](https://drive.google.com) → *My Drive* → *New* → *New folder* → đặt tên đúng `A015`.
+2. Lấy `nuscenes_vn_filtered.zip` từ người phụ trách data, đặt vào thư mục `A015`:
+   - Nếu được chia sẻ qua Google Drive: mở link → chuột phải vào file → *Make a copy* (*Tạo bản sao*) →
+     bản sao nằm trong *My Drive*; kéo nó vào thư mục `A015` và **đổi tên** đúng `nuscenes_vn_filtered.zip`
+     (bỏ chữ *Copy of* / *Bản sao của*).
+   - Nếu có file trên máy: mở thư mục `A015` trên Drive rồi kéo thả file vào. Chờ tải lên xong (góc dưới phải báo *Upload complete*).
+
+Sau lần chạy đầu, Drive của bạn sẽ có:
 
 ```
 MyDrive/A015/
-└── v1.0-mini.tgz      ← dữ liệu nuScenes mini (bạn tự đưa lên)
+├── nuscenes_vn_filtered.zip                    ← bộ data (bạn đưa lên)
+├── checkpoints/centerpoint_voxel0075_nusc.pth  ← model đã train (ô 4 tự tải, khoảng 34 MB)
+└── runs/                                       ← kết quả mỗi lần chạy
 ```
 
-`checkpoints/centerpoint_voxel0075_nusc.pth` và `runs/` do notebook tự tạo.
+Tên thư mục hoặc tên file khác đi: sửa `DRIVE` / `DATA_ZIP` ở ô 1 cho khớp.
 
-| File | Lấy ở đâu |
-|---|---|
-| `v1.0-mini.tgz` (khoảng 4 GB) | Đăng nhập [nuscenes.org](https://www.nuscenes.org/nuscenes#download), đồng ý điều khoản → *Full dataset (v1.0)* → *Mini* |
-| Checkpoint CenterPoint | **Không cần tải tay**: ô 4 tự tải từ Model Zoo của OpenPCDet vào `MyDrive/A015/checkpoints/`. Nếu tải tự động lỗi, xem [`checkpoints/README.md`](checkpoints/README.md) |
+### A3. Quyền đọc repo GitHub (chỉ khi repo private)
 
-> Dữ liệu nuScenes chỉ được dùng phi thương mại. Không chia sẻ công khai thư mục `A015` trên Drive.
+Notebook lấy code từ repo [G02-T015-Pre-label_cuboid_3D](https://github.com/hoanghaidang1233/G02-T015-Pre-label_cuboid_3D).
+Mở link đó khi **chưa đăng nhập** GitHub: xem được là repo public, **bỏ qua bước này**.
 
-Muốn đổi vị trí trên Drive thì sửa cả `DRIVE` trong ô 1 của notebook lẫn `runs_dir` và `checkpoint`
-trong [`configs/config.colab.yaml`](configs/config.colab.yaml).
+Nếu repo private:
 
-### 1.3. Token GitHub (chỉ khi repo private)
+1. Nhờ chủ repo thêm bạn vào repo (*Settings* → *Collaborators*), rồi chấp nhận lời mời trong email.
+2. Trên GitHub của bạn: ảnh đại diện → *Settings* → *Developer settings* → *Personal access tokens* →
+   *Fine-grained tokens* → *Generate new token*.
+   - *Repository access*: *Only select repositories* → chọn `G02-T015-Pre-label_cuboid_3D`.
+   - *Permissions* → *Contents*: *Read-only*.
+   - Bấm *Generate token*, **chép token ngay** (chỉ hiện một lần).
+3. Trên Colab (sau khi mở notebook ở bước B1): bấm biểu tượng 🔑 *Secrets* ở thanh bên trái →
+   *Add new secret* → *Name*: `GITHUB_TOKEN`, *Value*: dán token → bật công tắc *Notebook access*.
 
-Repo public thì bỏ qua bước này.
-
-1. GitHub → *Settings* → *Developer settings* → *Personal access tokens* → *Fine-grained tokens* → *Generate new token*.
-   Chọn đúng repo `G02-T015-Pre-label_cuboid_3D`, quyền *Contents: Read-only*.
-2. Trên Colab, bấm biểu tượng 🔑 (*Secrets*) ở thanh bên trái → *Add new secret*:
-   tên `GITHUB_TOKEN`, giá trị là token vừa tạo → bật *Notebook access*.
-
-Notebook chỉ dùng token trong lệnh clone/pull, không lưu vào repo trên Colab.
+Token chỉ dùng lúc tải code, không bị lưu vào repo.
 
 ---
 
-## 2. Chạy notebook
+## B. Chạy lần đầu
 
-### 2.1. Mở notebook
+### B1. Mở notebook và bật GPU
 
-1. Vào [colab.research.google.com](https://colab.research.google.com) → *File* → *Upload notebook* →
-   chọn `prelabel-cuboid/notebooks/colab_detect.ipynb`.
-   Hoặc *File* → *Open notebook* → tab *GitHub* → dán link repo → chọn notebook (repo private thì tick *Include private repos*).
-2. *Runtime* → *Change runtime type* → **T4 GPU** → *Save*.
-3. Ở ô 1, sửa `BRANCH` nếu code không nằm ở nhánh `main`.
+1. Vào [colab.research.google.com](https://colab.research.google.com), đăng nhập Google.
+2. *File* → *Open notebook* → tab **GitHub** → dán `https://github.com/hoanghaidang1233/G02-T015-Pre-label_cuboid_3D`
+   → Enter → chọn `prelabel-cuboid/notebooks/colab_detect.ipynb`.
+   - Repo private: tick *Include private repos* và cho Colab quyền truy cập GitHub khi được hỏi.
+   - Cách khác: tải file `colab_detect.ipynb` về máy, rồi *File* → *Upload notebook*.
+3. **Bật GPU:** menu *Runtime* → *Change runtime type* → *Hardware accelerator*: **T4 GPU** → *Save*.
+4. *File* → *Save a copy in Drive* để lưu bản của riêng bạn (bản mở từ GitHub không lưu được thay đổi).
 
-### 2.2. Chạy lần lượt từng ô
+### B2. Chạy từng ô, theo đúng thứ tự
 
-Bấm vào ô rồi `Shift + Enter`. Chạy xong ô trước mới chạy ô sau.
+Cách chạy một ô: bấm vào ô rồi nhấn `Shift + Enter` (hoặc bấm nút ▶). Khi ô đang chạy, nút ▶ quay vòng;
+chạy xong có dấu ✓ xanh bên trái. **Chờ ô trước xong mới chạy ô sau.**
 
-| Ô | Làm gì | Mất bao lâu | Đúng khi thấy |
-|---|---|---|---|
-| **1** | Gắn Google Drive, kiểm GPU | vài giây | Colab hỏi quyền Drive → cho phép; in ra `Tesla T4` |
-| **2** | Clone code từ GitHub | vài giây | in ra commit mới nhất của bạn |
-| **3** | Cài OpenPCDet, spconv, nuscenes-devkit; build CUDA ops | **5–10 phút** | dòng cuối: `OK \| pcdet ... \| spconv ... \| GPU Tesla T4` |
-| **4** | Giải nén mini ra `/content`, tải checkpoint (lần đầu), tạo file infos | 2–4 phút | `Có: .../nuscenes_infos_10sweeps_train.pkl` và `..._val.pkl` |
-| **5** | Kiểm môi trường (`prelabel detect-check`) | khoảng 10 giây | không có dòng `[FAIL]` |
-| **6** | Chạy thử 1 keyframe | 1–2 phút | `"state": "done"`, in số hộp và các lớp phát hiện được |
-| **7** | Chạy tập pilot | tuỳ số keyframe | xem [mục 4](#4-chạy-trên-tập-pilot) |
-
-Ở ô 5, hai dòng `[WARN]` sau là bình thường khi mới bắt đầu:
-
-- `checkpoint sha256 ... (chưa điền checkpoint_sha256)`: chép chuỗi sha256 này, dùng ở mục 4.
-- `ngưỡng đã chốt ... chưa có mã QĐ`: chưa chốt ngưỡng, chỉ chạy được ô 6.
-
-**Ô 6 chạy xong là đạt mốc "detector chạy được trên 1 keyframe mini" (hạn hết 1/12).**
+Đừng chạy *Runtime → Run all*: ô 1 cần bạn bấm cho phép Drive, và nếu một ô lỗi thì các ô sau sẽ lỗi theo.
 
 ---
 
-## 3. Đọc kết quả
+#### Ô 1 — Kết nối Google Drive, kiểm GPU (vài giây)
 
-Mỗi lần chạy ghi vào `MyDrive/A015/runs/<run-id>/`. Ô 6 dùng `run-id` là `smoke`.
+- Colab hiện hộp *Permit this notebook to access your Google Drive files?* → *Connect to Google Drive* →
+  chọn tài khoản → *Allow* (cho phép hết các quyền được hỏi).
+- **Đúng khi:** dòng cuối có `Tesla T4`.
+- Nếu báo `nvidia-smi: not found` hoặc không có dòng GPU: chưa bật GPU, làm lại bước B1.3 rồi chạy lại ô 1.
+
+Ô này có ba tham số, thường **giữ nguyên**:
+
+| Tham số | Mặc định | Khi nào sửa |
+|---|---|---|
+| `BRANCH` | `"main"` | Người phụ trách bảo chạy nhánh khác |
+| `DRIVE` | `"/content/drive/MyDrive/A015"` | Bạn đặt thư mục trên Drive tên khác `A015` |
+| `DATA_ZIP` | `"nuscenes_vn_filtered.zip"` | File data trên Drive tên khác |
+
+Sửa tham số thì chạy lại ô 1.
+
+#### Ô 2 — Tải code từ GitHub (vài giây)
+
+- **Đúng khi:** in ra một dòng dạng `7fd591f Model CenterPoint ...` (commit mới nhất của repo).
+- Lỗi `Authentication failed` / `Repository not found`: repo private mà chưa làm bước A3.
+
+#### Ô 3 — Cài thư viện (5–10 phút, lâu nhất)
+
+Cài OpenPCDet, spconv, nuscenes-devkit và biên dịch phần chạy trên GPU. Trong lúc chờ, có thể thấy nhiều dòng
+chữ chạy qua hoặc im lặng vài phút: **bình thường, đừng bấm dừng**.
+
+- **Đúng khi:** dòng cuối dạng
+  ```
+  OK | pcdet 0.6.0+... | spconv 2.3.x | torch 2.x | GPU Tesla T4
+  ```
+- Nếu in ra khoảng 40 dòng log rồi dừng: biên dịch lỗi. Chụp lại 40 dòng đó gửi người phụ trách.
+
+#### Ô 4 — Giải nén data, tải checkpoint, chuẩn bị dữ liệu (khoảng 5–8 phút mỗi phiên)
+
+Ô này làm ba việc:
+
+1. Giải nén `nuscenes_vn_filtered.zip` từ Drive ra ổ `/content` của Colab (đọc nhanh hơn đọc thẳng từ Drive).
+2. Chưa có checkpoint thì tải từ OpenPCDet về `MyDrive/A015/checkpoints/` (chỉ lần đầu).
+3. Tạo file *infos* (danh sách keyframe và nhãn gốc mà OpenPCDet cần). Vì file infos có sẵn trong zip sai
+   định dạng, lần đầu sẽ thấy dòng `File infos có sẵn không đúng định dạng OpenPCDet: tạo lại.` cùng nhiều dòng
+   tiến độ: **bình thường**.
+
+- **Đúng khi:** `ls` in ra các mục `maps  samples  sweeps  v1.0-mini`, có dòng `checkpoint: ... OK`, có hai dòng
+  `total scene num: 10` và `exist scene num: 6` (metadata có 10 scene, chỉ 6 scene Singapore có file), và hai dòng cuối:
+  ```
+  Có: /content/data/nuscenes/v1.0-mini/nuscenes_infos_10sweeps_train.pkl
+  Có: /content/data/nuscenes/v1.0-mini/nuscenes_infos_10sweeps_val.pkl
+  ```
+- `Không thấy .../nuscenes_vn_filtered.zip`: file chưa nằm đúng `MyDrive/A015/` hoặc sai tên (làm lại bước A2).
+- Trong cùng phiên, chạy lại ô 4 sẽ không giải nén lại (dữ liệu đã có trong `/content`).
+- `checkpoint: ... CHƯA CÓ`: Google Drive chặn lượt tải. Tải tay theo [`checkpoints/README.md`](checkpoints/README.md) (bước 2), rồi chạy lại ô 4.
+
+#### Ô 5 — Kiểm tra môi trường (khoảng 10 giây)
+
+In một bảng, mỗi dòng bắt đầu bằng `[OK  ]`, `[WARN]` hoặc `[FAIL]`.
+
+- **Đúng khi:** không có dòng `[FAIL]` nào, và có dòng
+  ```
+  [OK  ] scene val có dữ liệu scene-0796, scene-0916 (6/10 scene có file LiDAR); ...
+  ```
+  (6/10 là đúng: 4 scene Boston đã bị lọc khỏi bộ data.)
+- Ba dòng `[WARN]` sau là **bình thường** khi mới bắt đầu, cứ đi tiếp:
+
+  | Dòng `[WARN]` | Ý nghĩa | Ai xử lý, khi nào |
+  |---|---|---|
+  | `checkpoint sha256 ... (chưa điền checkpoint_sha256)` | Chưa ghim checkpoint cho cả đội | Người phụ trách, ở mục D |
+  | `pilot_split.json` | Chưa có danh sách keyframe của tập pilot | Người chia tập, ở mục D |
+  | `ngưỡng đã chốt ... chưa có mã QĐ` | Chưa chốt ngưỡng, nên chỉ chạy thử được (ô 6) | Người phụ trách, ở mục D |
+
+#### Ô 6 — Chạy thử trên 1 keyframe (1–2 phút)
+
+Kiểm tra toàn bộ cài đặt: nạp model, chạy trên keyframe đầu tiên của bộ data (thuộc scene-0061, scene model
+đã thấy khi train, nên chỉ dùng để thử cài đặt, không dùng làm kết quả).
+
+- **Đúng khi:** in ra `"state": "done"`, rồi hai dòng dạng
+  ```
+  scene-0061 ca9a282c... 120 box thô; 85.3 ms
+  score >= 0.3: Counter({'car': 12, 'pedestrian': 5, 'barrier': 4, ...})
+  ```
+  Có vài chục hộp, nhiều nhất là `car`: model chạy đúng.
+- Lỗi: ô in `Chạy lỗi: ...`. Tra lỗi đó ở [mục G](#g-gặp-lỗi).
+
+**Chạy xong ô 6 là đạt mốc "detector chạy được trên 1 keyframe mini".**
+
+#### Ô 7 — Chạy trên tập pilot
+
+Chưa chạy được ở lần đầu: cần làm xong [mục D](#d-chạy-trên-tập-pilot) trước.
+
+---
+
+## C. Đọc kết quả
+
+Mỗi lần chạy ghi vào `MyDrive/A015/runs/<run-id>/` (ô 6 dùng run-id `smoke`). Xem bằng
+[drive.google.com](https://drive.google.com), hoặc trên Colab: biểu tượng 📁 ở thanh bên trái → `drive/MyDrive/A015/runs`.
 
 | File | Nội dung |
 |---|---|
-| `status.json` | Trạng thái (`running` / `done` / `failed`), lỗi nếu có, số hộp, thời gian inference (mean/median/p95), GPU |
-| `preds_raw.json` | Mọi hộp model dự đoán (điểm ≥ 0.1, ngưỡng gốc của config) |
-| `preds_filtered.json` | Chỉ hộp có điểm ≥ `score_thresh`: **file giao cho bước export CVAT** |
+| `status.json` | Chạy xong chưa (`running` / `done` / `failed`), lỗi nếu có, số hộp, thời gian mỗi khung (mean/median/p95), tên GPU |
+| `preds_raw.json` | Mọi hộp model đoán (điểm ≥ 0.1, ngưỡng mặc định của model) |
+| `preds_filtered.json` | Chỉ hộp có điểm ≥ `score_thresh`. **Đây là file giao cho bước export CVAT** |
 | `run_config.yaml` | Bản sao config của lần chạy |
-| `detect.log` | Log chi tiết, kể cả thời gian từng frame |
+| `detect.log` | Log chi tiết, có thời gian từng khung |
 | `threshold_sensitivity.csv` | Bảng precision/recall theo nhiều ngưỡng (chỉ có sau ô 7) |
 
-Hộp ở hệ toạ độ LiDAR, kích thước theo thứ tự (dài, rộng, cao). Chi tiết: [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md).
+Mỗi hộp gồm `label` (lớp), `score` (điểm tin cậy), `center` (tâm x, y, z, mét), `size` (dài, rộng, cao),
+`yaw` (góc quay, radian). Toạ độ theo cảm biến LiDAR trên nóc xe: x hướng trước, y sang trái, z lên trên.
+Chi tiết: [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md).
 
-Ghi kết quả chạy thử vào bảng *Đã thử trên* trong [README.md](README.md): GPU, phiên bản torch và spconv
-(in ở ô 3), thời gian median mỗi frame (trong `status.json`).
+Sau lần chạy thử đầu tiên, báo người phụ trách điền bảng *Đã thử trên* trong [README.md](README.md):
+GPU, phiên bản torch và spconv (in ở ô 3), thời gian median mỗi khung (trong `status.json`, mục `infer_ms`).
 
 ---
 
-## 4. Chạy trên tập pilot
+## D. Chạy trên tập pilot
 
-Cần đủ ba thứ trước khi chạy ô 7. Cả ba đều là sửa file trong repo, nên **sửa ở máy, push, rồi chạy lại ô 2 trên Colab**.
+Ô 7 chỉ chạy khi đủ **ba điều kiện** sau. Cả ba là sửa file trong repo, do người phụ trách làm
+(xem [mục F](#f-dành-cho-người-sửa-code) để biết cách sửa và đưa lên GitHub).
 
-1. **`configs/pilot_split.json`**: người phụ trách chia tập commit vào repo. Mọi scene phải thuộc
-   scene-0103, 0553, 0796, 0916; nếu có scene khác, lệnh `detect` sẽ từ chối chạy.
-2. **Chốt ngưỡng `score_thresh` trước khi xem GT**: ghi quyết định vào `so-quyet-dinh.md` của repo A-015 (ví dụ `QĐ-012`),
-   rồi điền vào [`configs/config.colab.yaml`](configs/config.colab.yaml):
+1. **Có `configs/pilot_split.json`**: danh sách keyframe của tập pilot, do người chia tập commit.
+   Với bộ data của đội, mọi keyframe phải thuộc **scene-0796 hoặc scene-0916** (hai scene model **chưa thấy**
+   khi train, xem [mục A0](#a0-bộ-data-của-đội)). Có scene khác thì ô 7 từ chối chạy.
+2. **Chốt ngưỡng `score_thresh` trước khi xem GT**: ghi quyết định vào sổ quyết định của đội
+   (`so-quyet-dinh.md`, repo A-015, ví dụ `QĐ-012`), rồi điền vào [`configs/config.colab.yaml`](configs/config.colab.yaml):
    ```yaml
    score_thresh: 0.3
    score_thresh_decision: QĐ-012
    ```
-3. **Ghim checkpoint**: chép chuỗi sha256 mà ô 5 in ra vào cùng file:
-   ```yaml
-   checkpoint_sha256: 3f9a...   # đủ 64 ký tự
-   ```
-   Điền cả vào bảng trong [`checkpoints/README.md`](checkpoints/README.md) để cả đội dùng đúng một file.
+3. **Ghim checkpoint**: làm theo bước 3 trong [`checkpoints/README.md`](checkpoints/README.md)
+   (chép sha256 mà ô 5 in ra vào `checkpoint_sha256`).
 
-Sau đó chạy ô 7. Mỗi lần chạy nên đổi `RUN_ID` (`pilot-01`, `pilot-02`...) để không ghi đè kết quả cũ.
-Gửi `preds_filtered.json` cho người làm export CVAT.
+Sau khi ba thứ đã lên GitHub: trên Colab chạy lại **ô 2** (lấy code mới), **ô 5** (phải hết 3 dòng `[WARN]` ở trên),
+rồi **ô 7**.
 
-`detect-sensitivity` đọc GT, nên chỉ chạy được khi ngưỡng đã có mã QĐ. Bảng này chỉ để mô tả trong báo cáo,
-**không dùng để chỉnh lại ngưỡng**.
+- Mỗi lần chạy đổi `RUN_ID` trong ô 7 (`pilot-01`, `pilot-02`...) để không ghi đè kết quả cũ.
+- Xong thì gửi `preds_filtered.json` cho người làm export CVAT.
+- Ô 7 cũng tạo `threshold_sensitivity.csv`. Bảng này đọc GT nên **chỉ để mô tả trong báo cáo,
+  không dùng để chỉnh lại ngưỡng** (ngưỡng đã chốt trước khi xem GT).
 
 ---
 
-## 5. Những lần sau
+## E. Những lần sau
 
 | Tình huống | Chạy lại |
 |---|---|
-| Sửa code ở máy và đã push | ô 2 (kéo code mới), rồi ô cần thử |
-| Vẫn trong cùng phiên Colab | **không** cần chạy lại ô 3 và ô 4 |
-| Phiên Colab mới (bị ngắt kết nối, để quá lâu, đổi runtime) | ô 1 → 5, rồi ô cần chạy |
+| Vẫn trong cùng phiên Colab (chưa bị ngắt) | chỉ ô cần chạy; **không** cần ô 3, ô 4 |
+| Phiên mới (đóng tab lâu, mất mạng, mở lại hôm sau) | ô 1 → 5, rồi ô cần chạy |
+| Người phụ trách vừa sửa code hoặc config trên GitHub | ô 2 (lấy code mới), rồi ô cần chạy |
 
-Mỗi phiên mới, Colab xoá `/content` (code, thư viện đã cài, dữ liệu giải nén) nên phải cài lại.
-Checkpoint và `runs/` nằm trên Drive nên vẫn còn.
+Hết phiên, Colab xoá `/content`: code, thư viện, dữ liệu đã giải nén. Vì vậy phiên mới phải chạy lại ô 3, ô 4
+(zip và checkpoint vẫn nằm trên Drive nên không phải tải lại). Kết quả trong `runs/` vẫn còn trên Drive.
 
-Colab miễn phí giới hạn giờ dùng GPU mỗi ngày. Chạy xong thì *Runtime* → *Disconnect and delete runtime* để tiết kiệm.
+Colab miễn phí giới hạn số giờ dùng GPU mỗi ngày. Chạy xong thì *Runtime* → *Disconnect and delete runtime*.
+Nếu bị báo hết quota GPU, chờ đến hôm sau hoặc dùng tài khoản Google khác.
 
 ---
 
-## 6. Gặp lỗi
+## F. Dành cho người sửa code
 
-| Lỗi | Ở ô | Cách xử lý |
+Người chỉ chạy notebook có thể bỏ qua mục này.
+
+Code và config sửa **ở máy**, commit và push lên GitHub; Colab chỉ kéo về để chạy. Không sửa file trực tiếp trên Colab:
+hết phiên là mất.
+
+```
+Máy của bạn ──push──▶ GitHub ──ô 2──▶ Colab (GPU T4) ──ghi kết quả──▶ Google Drive
+```
+
+Theo quy ước của đội, mỗi thay đổi đi qua nhánh `feature/<module>-<tên>` và PR có người duyệt:
+
+```powershell
+git checkout -b feature/detector-chot-nguong
+```
+
+```powershell
+git add configs/config.colab.yaml
+```
+
+```powershell
+git commit -m "Chốt score_thresh theo QĐ-012"
+```
+
+```powershell
+git push -u origin feature/detector-chot-nguong
+```
+
+Muốn chạy thử nhánh đó trên Colab trước khi merge: ở ô 1 đổi `BRANCH = "feature/detector-chot-nguong"`,
+rồi chạy lại ô 1 và ô 2.
+
+Đổi vị trí trên Drive: sửa `DRIVE` ở ô 1 **và** `runs_dir`, `checkpoint` trong [`configs/config.colab.yaml`](configs/config.colab.yaml).
+
+Bộ data khác (ví dụ quay lại v1.0-mini đầy đủ): đặt zip mới lên Drive, sửa `DATA_ZIP` ở ô 1. Code không phụ thuộc
+vào việc lọc: `make-infos` tự bỏ scene không có file, `detect-check` in ra scene val nào còn dữ liệu.
+
+Cấu trúc code, các lệnh `prelabel ...` và workflow theo ngày: xem [README.md](README.md).
+
+---
+
+## G. Gặp lỗi
+
+Bảng dưới xếp theo ô bị lỗi. Không thấy lỗi của bạn ở đây thì gửi người phụ trách: ô bị lỗi, ảnh chụp
+khoảng 20 dòng cuối, và nếu ô 6/7 lỗi thì kèm trường `error` trong `runs/<run-id>/status.json`.
+
+| Lỗi | Ô | Cách xử lý |
 |---|---|---|
-| `Chưa bật GPU` | 3 | *Runtime* → *Change runtime type* → T4 GPU, rồi chạy lại từ ô 1 |
-| `Authentication failed` / `Repository not found` | 2 | Repo private: kiểm lại `GITHUB_TOKEN` (mục 1.3) và đã bật *Notebook access* |
-| Không thấy commit mới vừa push | 2 | Kiểm `BRANCH` ở ô 1 có đúng nhánh đã push |
+| Không có dòng `Tesla T4`, hoặc `Chưa bật GPU` | 1, 3 | *Runtime* → *Change runtime type* → T4 GPU → *Save*, rồi chạy lại từ ô 1 |
+| `Cannot connect to GPU backend` / hết quota GPU | 1 | Colab miễn phí hết giờ GPU hôm nay: chờ hôm sau hoặc dùng tài khoản Google khác |
+| `NameError: name 'CONFIG' is not defined` (hoặc `DRIVE`, `REPO`) | bất kỳ | Bỏ qua ô 1 hoặc phiên vừa khởi động lại: chạy lại từ ô 1 |
+| `Authentication failed` / `Repository not found` | 2 | Repo private: làm bước A3; kiểm đã bật *Notebook access* cho `GITHUB_TOKEN` |
+| `Remote branch ... not found` / không thấy commit mới | 2 | `BRANCH` ở ô 1 sai tên nhánh. Không chắc thì để `main` |
 | Build lỗi, in ra 40 dòng log | 3 | Gửi 40 dòng đó cho người phụ trách. Log đầy đủ: `third_party/OpenPCDet/build.log` |
-| `No such file ... v1.0-mini.tgz` | 4 | Kiểm tên và vị trí file trên Drive (mục 1.2) |
-| `[FAIL] checkpoint` | 5 | Ô 4 không tải được checkpoint (Google Drive giới hạn lượt tải): tải tay theo [`checkpoints/README.md`](checkpoints/README.md) rồi đặt vào `MyDrive/A015/checkpoints/` |
-| `Chưa chốt ngưỡng` | 7 | Làm bước 2 ở [mục 4](#4-chạy-trên-tập-pilot) |
-| `Scene không thuộc split val` | 7 | `pilot_split.json` có scene của tập train. Báo người chia tập sửa |
-| `sample_token ... không có trong infos mini` | 7 | `pilot_split.json` có token không thuộc v1.0-mini; nếu infos tạo dở thì chạy `!prelabel make-infos --config {CONFIG} --force` |
-| `Checkpoint khác bản đã thống nhất` | 6, 7 | File checkpoint trên Drive khác file cả đội dùng: tải lại đúng file |
-| `Checkpoint không khớp model_cfg: thiếu ... trọng số` | 6, 7 | Tải nhầm checkpoint (ví dụ bản voxel 0.1 hoặc PointPillar). Tải lại đúng dòng *voxel_size=0.075* |
-| `CUDA out of memory` | 6, 7 | Hiếm gặp trên T4. Nếu gặp: chuyển sang CenterPoint-PointPillar (xem `checkpoints/README.md`) và ghi QĐ |
-| Mất kết nối giữa chừng | bất kỳ | Chạy lại từ ô 1; kết quả đã ghi trên Drive vẫn còn |
-
-Khi một lần chạy thất bại, lý do nằm trong `runs/<run-id>/status.json`, trường `error` và `traceback`.
-Gửi kèm trường đó khi hỏi người khác.
+| `No such file or directory: 'configs/config.colab.yaml'` | 4–7 | Ô 2 chưa chạy (chưa vào đúng thư mục code): chạy lại từ ô 1 |
+| `Không thấy .../nuscenes_vn_filtered.zip` | 4 | File chưa nằm trong `MyDrive/A015/` hoặc sai tên (còn chữ *Copy of*). Làm lại bước A2 |
+| `End-of-central-directory signature not found` / `unzip: cannot find zipfile directory` | 4 | Zip trên Drive bị hỏng hoặc tải lên chưa xong. Xoá file trên Drive, đưa lên lại (bước A2), rồi chạy lại ô 4 |
+| `Trong zip không có v1.0-mini/sample.json` | 4 | Nhầm file zip. Hỏi người phụ trách data đúng file `nuscenes_vn_filtered.zip` |
+| `No space left on device` | 4 | Ổ `/content` đầy: *Runtime* → *Disconnect and delete runtime*, rồi chạy lại từ ô 1 |
+| `... không đúng định dạng OpenPCDet ... make-infos --force` | 5, 6, 7 | Ô 4 chưa chạy xong lệnh tạo infos: chạy lại ô 4 |
+| `checkpoint: ... CHƯA CÓ` | 4 | Tải tay checkpoint theo [`checkpoints/README.md`](checkpoints/README.md), bước 2 |
+| `[FAIL] checkpoint` | 5 | Như dòng trên |
+| `[FAIL] pcdet` / `pcdet CUDA ops` | 5 | Ô 3 chưa chạy xong hoặc lỗi: chạy lại ô 3 |
+| `[FAIL] nuScenes mini` / `infos .pkl` | 5 | Ô 4 chưa chạy xong: chạy lại ô 4 |
+| `Checkpoint khác bản đã thống nhất` | 6, 7 | File checkpoint trên Drive khác file cả đội đã ghim: xoá nó trên Drive, chạy lại ô 4 |
+| `Checkpoint không khớp model_cfg: thiếu ... trọng số` | 6, 7 | Tải nhầm checkpoint (bản voxel 0.1 hoặc PointPillar): tải lại đúng dòng *voxel_size=0.075* |
+| `CUDA out of memory` | 6, 7 | Hiếm gặp trên T4. *Runtime* → *Restart session*, chạy lại từ ô 1. Vẫn lỗi: báo người phụ trách (phương án dự phòng trong `checkpoints/README.md`) |
+| `Chưa chốt ngưỡng` | 7 | Chưa xong điều kiện 2 ở [mục D](#d-chạy-trên-tập-pilot) |
+| `Scene không thuộc split val` | 7 | `pilot_split.json` có scene model đã thấy khi train. Báo người chia tập sửa |
+| `sample_token ... không có trong infos mini` | 7 | `pilot_split.json` có keyframe không thuộc v1.0-mini, hoặc thuộc scene Boston đã bị lọc. Báo người chia tập. Nếu nghi file infos tạo dở, thêm một ô chạy `!prelabel make-infos --config {CONFIG} --force` |
+| Mất kết nối giữa chừng | bất kỳ | Phiên mới: chạy lại từ ô 1. Kết quả đã ghi trên Drive vẫn còn |
