@@ -1,0 +1,4 @@
+# Luôn dùng LF: setup_colab.sh chạy bằng bash trên Colab, CRLF làm script lỗi
+* text=auto eol=lf
+*.sh text eol=lf
+*.ipynb text eol=lf

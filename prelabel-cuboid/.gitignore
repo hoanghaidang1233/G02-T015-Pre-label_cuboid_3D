@@ -5,7 +5,8 @@ checkpoints/*
 !checkpoints/README.md
 runs/*
 !runs/.gitkeep
-# third_party/OpenPCDet là git submodule (được theo dõi), không ignore
+# OpenPCDet do scripts/setup_colab.sh clone về đúng commit đã ghim, không commit
+third_party/OpenPCDet/
 
 __pycache__/
 *.py[cod]

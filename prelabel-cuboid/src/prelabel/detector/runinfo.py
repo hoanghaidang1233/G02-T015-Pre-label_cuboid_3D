@@ -32,7 +32,7 @@ def check_val_scenes(token_to_scene: dict) -> None:
 def check_threshold_locked(decision) -> None:
     if not decision or not str(decision).strip():
         raise ValueError(
-            "Chưa chốt ngưỡng: điền detector.score_thresh_decision (mã QĐ trong so-quyet-dinh.md) "
+            "Chưa chốt ngưỡng: điền detector.score_thresh_decision (mã QĐ trong so-quyet-dinh.md, repo A-015) "
             "trước khi chạy trên tập pilot. Thử cài đặt thì dùng --all-mini."
         )
 

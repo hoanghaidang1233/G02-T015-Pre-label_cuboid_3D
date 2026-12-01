@@ -23,7 +23,7 @@ class DetectorCfg(BaseModel):
     # sha256 của checkpoint đã thống nhất; để trống thì chỉ ghi lại, không so
     checkpoint_sha256: Optional[str] = None
     score_thresh: float = Field(ge=0.0, le=1.0)
-    # Mã quyết định trong so-quyet-dinh.md đã chốt score_thresh (vd "QĐ-012").
+    # Mã quyết định trong so-quyet-dinh.md (repo A-015) đã chốt score_thresh (vd "QĐ-012").
     # Bắt buộc khi chạy trên tập pilot: chứng minh ngưỡng chốt trước khi xem GT.
     score_thresh_decision: Optional[str] = None
     sensitivity_thresholds: List[Annotated[float, Field(ge=0.0, le=1.0)]] = [0.1, 0.2, 0.3, 0.4, 0.5]

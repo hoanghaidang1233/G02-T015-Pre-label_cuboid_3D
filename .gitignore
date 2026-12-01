@@ -1,0 +1,5 @@
+# File của IDE / hệ điều hành
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
