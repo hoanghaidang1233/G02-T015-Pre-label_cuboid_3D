@@ -6,7 +6,7 @@ Annotator sửa nhãn nháp thay vì vẽ từ đầu; pilot đo xem có nhanh h
 
 ## Có gì trong repo
 
-| Thư mục | Nội dung | Người viết | Trạng thái |
+| Thư mục | Nội dung | Người tạo | Trạng thái |
 |---|---|---|---|
 | [prelabel-cuboid/](prelabel-cuboid/) | Model CenterPoint: chạy detector trên tập pilot, xuất `preds_filtered.json` | Model CenterPoint: @ | ✅ Code xong · ⏳ chờ chạy thử trên Colab |
 
