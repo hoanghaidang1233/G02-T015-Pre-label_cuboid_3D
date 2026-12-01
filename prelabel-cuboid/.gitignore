@@ -1,0 +1,16 @@
+# Dữ liệu nuScenes, checkpoint, kết quả chạy: KHÔNG commit (điều khoản nuScenes, dung lượng)
+data/*
+!data/README.md
+checkpoints/*
+!checkpoints/README.md
+runs/*
+!runs/.gitkeep
+# third_party/OpenPCDet là git submodule (được theo dõi), không ignore
+
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+*.pkl
+*.pth

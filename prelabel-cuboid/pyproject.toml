@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prelabel"
+version = "0.1.0"
+description = "Pre-label cuboid 3D: nuScenes v1.0-mini -> CenterPoint (OpenPCDet) -> CVAT 3D"
+requires-python = ">=3.8"
+# torch, spconv, pcdet cài riêng theo scripts/setup_openpcdet.sh (phụ thuộc phiên bản CUDA)
+dependencies = [
+  "typer>=0.9",
+  "pydantic>=2",
+  "pyyaml",
+  "numpy",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+prelabel = "prelabel.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

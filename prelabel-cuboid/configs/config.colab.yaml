@@ -1,0 +1,20 @@
+# Config cho Google Colab. Chạy lệnh từ thư mục prelabel-cuboid/ (notebook đã cd sẵn).
+# Dữ liệu giải nén ra ổ /content (nhanh); checkpoint và runs/ nằm trên Drive để không mất khi hết phiên.
+runs_dir: /content/drive/MyDrive/A015/runs
+
+data:
+  nusc_root: /content/data/nuscenes          # notebook giải nén v1.0-mini vào /content/data/nuscenes/v1.0-mini
+  version: v1.0-mini
+  pilot_split: configs/pilot_split.json      # đầu vào do người khác giao, khoá và commit
+
+detector:
+  framework: openpcdet
+  model: centerpoint
+  pcdet_root: third_party/OpenPCDet
+  model_cfg: cfgs/nuscenes_models/cbgs_voxel0075_res3d_centerpoint.yaml
+  checkpoint: /content/drive/MyDrive/A015/checkpoints/centerpoint_voxel0075_nusc.pth
+  checkpoint_sha256:            # điền sau khi tải, giống configs/config.yaml
+  score_thresh: 0.3
+  score_thresh_decision:        # mã QĐ đã chốt ngưỡng; bắt buộc khi chạy tập pilot
+  sensitivity_thresholds: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
+  seed: 0

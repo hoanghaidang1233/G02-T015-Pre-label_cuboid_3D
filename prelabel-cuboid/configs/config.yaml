@@ -1,0 +1,22 @@
+# Cấu hình một lần chạy pilot. Đường dẫn tương đối tính từ thư mục prelabel-cuboid/.
+runs_dir: runs
+
+data:
+  nusc_root: data/nuscenes          # chứa v1.0-mini/ (samples, sweeps, maps, v1.0-mini/*.json, *.pkl infos)
+  version: v1.0-mini
+  pilot_split: configs/pilot_split.json  # đầu vào do người khác giao, khoá và commit
+
+detector:
+  framework: openpcdet
+  model: centerpoint
+  pcdet_root: third_party/OpenPCDet
+  # Đường dẫn tương đối từ <pcdet_root>/tools, giữ nguyên config gốc của checkpoint
+  model_cfg: cfgs/nuscenes_models/cbgs_voxel0075_res3d_centerpoint.yaml
+  checkpoint: checkpoints/centerpoint_voxel0075_nusc.pth   # tải từ model zoo OpenPCDet, đổi tên cho khớp
+  checkpoint_sha256:            # điền sau khi tải, để cả đội dùng đúng một file
+  # Ngưỡng chung: CHỐT TRƯỚC KHI XEM GT, ghi vào so-quyet-dinh.md, sau đó không đổi
+  score_thresh: 0.3
+  score_thresh_decision:        # mã QĐ đã chốt ngưỡng (vd QĐ-012); bắt buộc khi chạy tập pilot
+  # Chỉ để báo bảng nhạy cảm (mô tả), không dùng để chỉnh score_thresh
+  sensitivity_thresholds: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
+  seed: 0                       # OpenPCDet chọn sweep bằng np.random; cố định để chạy lại ra cùng kết quả
