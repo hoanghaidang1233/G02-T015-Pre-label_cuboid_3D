@@ -2,13 +2,17 @@
 
 Hướng dẫn này dành cho người **chưa từng dùng Colab hay OpenPCDet**. Làm đúng thứ tự từ trên xuống là chạy được.
 
-**Bạn sẽ làm gì:** mở một notebook trên Google Colab, bấm chạy từng ô. Notebook tự cài thư viện, giải nén
-bộ data của đội, tải model CenterPoint đã train sẵn, rồi cho model tìm các vật thể (xe, người, cọc giao thông...)
+**Bạn sẽ làm gì:** mở một notebook trên Google Colab, bấm chạy từng ô. Notebook tự cài thư viện, chép
+bộ data từ Drive của bạn, tải model CenterPoint đã train sẵn, rồi cho model tìm các vật thể (xe, người, cọc giao thông...)
 trong đám mây điểm LiDAR và vẽ hộp 3D (cuboid) quanh chúng.
 
 **Kết quả:** file `preds_filtered.json` chứa các hộp 3D (nhãn nháp), giao cho bước đưa lên CVAT.
 
 **Thời gian:** lần đầu khoảng 25–35 phút (phần lớn là chờ cài và giải nén). Những lần sau khoảng 15 phút.
+
+> **Notebook này không train model.** Nó dùng model CenterPoint đã được OpenPCDet train sẵn trên nuScenes
+> (file *checkpoint*) và chỉ **chạy** model (inference) để tạo nhãn nháp. Đây là phạm vi đội đã chốt với mentor.
+> Lý do và những gì được phép chỉnh: [mục H](#h-vì-sao-không-train).
 
 ## Mục lục
 
@@ -20,6 +24,7 @@ trong đám mây điểm LiDAR và vẽ hộp 3D (cuboid) quanh chúng.
 - [E. Những lần sau](#e-những-lần-sau)
 - [F. Dành cho người sửa code](#f-dành-cho-người-sửa-code)
 - [G. Gặp lỗi](#g-gặp-lỗi)
+- [H. Vì sao không train](#h-vì-sao-không-train)
 
 ---
 
@@ -66,13 +71,34 @@ của mini (0103, 0553) ở Boston nên không có trong bộ data này. Lệnh 
 Trong zip có sẵn hai file `nuscenes_infos_10sweeps_*.pkl`, nhưng chúng **không đúng định dạng OpenPCDet**
 (hộp GT chỉ có 7 cột, thứ tự kích thước khác). Ô 4 tự phát hiện và tạo lại, bạn không cần làm gì.
 
+#### Dùng bộ data khác (của người khác)
+
+Notebook nhận **mọi bộ nuScenes v1.0-mini**, đầy đủ hay đã lọc bớt scene, miễn là đủ:
+
+| Cần có | Ghi chú |
+|---|---|
+| `v1.0-mini/*.json` (metadata: `sample.json`, `scene.json`, `sample_data.json`, `sample_annotation.json`...) | Bắt buộc. Có thể vẫn liệt kê cả scene đã bị lọc, không sao |
+| `samples/LIDAR_TOP/*.pcd.bin` của các scene muốn chạy | Bắt buộc |
+| `sweeps/LIDAR_TOP/*.pcd.bin` của các scene đó | Bắt buộc: CenterPoint gộp 10 lần quét LiDAR mỗi khung |
+| Ảnh camera, RADAR, `maps/` | Không bắt buộc: model chỉ dùng LiDAR |
+
+Đóng gói thành `.zip`, `.tgz` / `.tar.gz` / `.tar`, hoặc để nguyên thư mục trên Drive đều được; bọc thêm thư mục
+ngoài cũng được. Điền tên vào `DATA` ở ô 1. Ô 4 tự tìm thư mục chứa `v1.0-mini/sample.json`, chỉ dùng scene có
+file LiDAR, và tạo lại file infos nếu cần.
+
+**Không dùng được:** bản v1.0-trainval / v1.0-test (code chỉ hỗ trợ mini), hoặc dữ liệu không theo cấu trúc nuScenes.
+
+Bộ data khác thì danh sách scene dùng làm pilot cũng khác. Chạy ô 5, đọc dòng **`scene val có dữ liệu`**: tập pilot
+chỉ được lấy từ các scene in ở dòng đó (trong mini, chỉ 0103, 0553, 0796, 0916 là scene model chưa thấy khi train).
+
 ### A1. Lưu ý về dữ liệu
 
 Đội đã tải sẵn data, bạn **không cần** tải gì từ trang nuScenes. Chỉ cần nhớ: data lấy từ nuScenes nên chỉ dùng
 **phi thương mại**.
 
 > **Không** chia sẻ công khai dữ liệu, checkpoint hay thư mục `A015` trên Drive; không đưa chúng lên GitHub.
-> Chỉ chia sẻ `nuscenes_vn_filtered.zip` riêng cho thành viên trong đội.
+> Chỉ chia sẻ bộ data riêng cho người làm model, chuyển đổi CVAT và đánh giá. **Annotator và reviewer không nhận
+> bộ data**: trong đó có nhãn gốc (GT), mà theo thiết kế thí nghiệm họ không được thấy GT. Họ chỉ làm việc trên CVAT.
 
 ### A2. Đưa bộ data lên Google Drive (cần trống khoảng 4 GB)
 
@@ -81,25 +107,24 @@ Trong zip có sẵn hai file `nuscenes_infos_10sweeps_*.pkl`, nhưng chúng **kh
 `nuscenes` → *Compress to ZIP file* (*Nén thành tệp ZIP*) → đổi tên thành `nuscenes_vn_filtered.zip`
 (khoảng 3,3 GB). Zip bọc thêm thư mục ngoài cũng được: ô 4 tự tìm thư mục chứa `v1.0-mini/sample.json`.
 
-**Mọi người:**
+**Người chạy notebook:**
 
 1. Mở [drive.google.com](https://drive.google.com) → *My Drive* → *New* → *New folder* → đặt tên đúng `A015`.
-2. Lấy `nuscenes_vn_filtered.zip` từ người phụ trách data, đặt vào thư mục `A015`:
+2. Lấy bộ data (của đội là `nuscenes_vn_filtered.zip`) từ người phụ trách data, đặt vào thư mục `A015`:
    - Nếu được chia sẻ qua Google Drive: mở link → chuột phải vào file → *Make a copy* (*Tạo bản sao*) →
-     bản sao nằm trong *My Drive*; kéo nó vào thư mục `A015` và **đổi tên** đúng `nuscenes_vn_filtered.zip`
-     (bỏ chữ *Copy of* / *Bản sao của*).
+     bản sao nằm trong *My Drive*; kéo nó vào thư mục `A015` và bỏ chữ *Copy of* / *Bản sao của* trong tên.
    - Nếu có file trên máy: mở thư mục `A015` trên Drive rồi kéo thả file vào. Chờ tải lên xong (góc dưới phải báo *Upload complete*).
 
 Sau lần chạy đầu, Drive của bạn sẽ có:
 
 ```
 MyDrive/A015/
-├── nuscenes_vn_filtered.zip                    ← bộ data (bạn đưa lên)
+├── nuscenes_vn_filtered.zip                    ← bộ data (bạn đưa lên; tên khác thì sửa DATA ở ô 1)
 ├── checkpoints/centerpoint_voxel0075_nusc.pth  ← model đã train (ô 4 tự tải, khoảng 34 MB)
 └── runs/                                       ← kết quả mỗi lần chạy
 ```
 
-Tên thư mục hoặc tên file khác đi: sửa `DRIVE` / `DATA_ZIP` ở ô 1 cho khớp.
+Tên thư mục hoặc tên bộ data khác đi: sửa `DRIVE` / `DATA` ở ô 1 cho khớp.
 
 ### A3. Quyền đọc repo GitHub (chỉ khi repo private)
 
@@ -155,7 +180,7 @@ chạy xong có dấu ✓ xanh bên trái. **Chờ ô trước xong mới chạy
 |---|---|---|
 | `BRANCH` | `"main"` | Người phụ trách bảo chạy nhánh khác |
 | `DRIVE` | `"/content/drive/MyDrive/A015"` | Bạn đặt thư mục trên Drive tên khác `A015` |
-| `DATA_ZIP` | `"nuscenes_vn_filtered.zip"` | File data trên Drive tên khác |
+| `DATA` | `"nuscenes_vn_filtered.zip"` | Bộ data của bạn tên khác (file `.zip` / `.tgz` / `.tar` hoặc tên thư mục trong `A015`) |
 
 Sửa tham số thì chạy lại ô 1.
 
@@ -179,19 +204,20 @@ chữ chạy qua hoặc im lặng vài phút: **bình thường, đừng bấm d
 
 Ô này làm ba việc:
 
-1. Giải nén `nuscenes_vn_filtered.zip` từ Drive ra ổ `/content` của Colab (đọc nhanh hơn đọc thẳng từ Drive).
+1. Chép và giải nén bộ data (`DATA`) từ Drive ra ổ `/content` của Colab (đọc nhanh hơn đọc thẳng từ Drive).
+   Đổi `DATA` ở ô 1 thì ô 4 tự chép lại bộ mới.
 2. Chưa có checkpoint thì tải từ OpenPCDet về `MyDrive/A015/checkpoints/` (chỉ lần đầu).
-3. Tạo file *infos* (danh sách keyframe và nhãn gốc mà OpenPCDet cần). Vì file infos có sẵn trong zip sai
-   định dạng, lần đầu sẽ thấy dòng `File infos có sẵn không đúng định dạng OpenPCDet: tạo lại.` cùng nhiều dòng
+3. Tạo file *infos* (danh sách keyframe và nhãn gốc mà OpenPCDet cần). Với bộ của đội (infos có sẵn sai định
+   dạng), lần đầu sẽ thấy dòng `File infos có sẵn không đúng định dạng OpenPCDet: tạo lại.` cùng nhiều dòng
    tiến độ: **bình thường**.
 
 - **Đúng khi:** `ls` in ra các mục `maps  samples  sweeps  v1.0-mini`, có dòng `checkpoint: ... OK`, có hai dòng
-  `total scene num: 10` và `exist scene num: 6` (metadata có 10 scene, chỉ 6 scene Singapore có file), và hai dòng cuối:
+  `total scene num: 10` và `exist scene num: N` (bộ của đội: N = 6 scene Singapore; mini đầy đủ: N = 10), và hai dòng cuối:
   ```
   Có: /content/data/nuscenes/v1.0-mini/nuscenes_infos_10sweeps_train.pkl
   Có: /content/data/nuscenes/v1.0-mini/nuscenes_infos_10sweeps_val.pkl
   ```
-- `Không thấy .../nuscenes_vn_filtered.zip`: file chưa nằm đúng `MyDrive/A015/` hoặc sai tên (làm lại bước A2).
+- `Không thấy .../<DATA>`: bộ data chưa nằm đúng `MyDrive/A015/` hoặc `DATA` ở ô 1 sai tên (làm lại bước A2).
 - Trong cùng phiên, chạy lại ô 4 sẽ không giải nén lại (dữ liệu đã có trong `/content`).
 - `checkpoint: ... CHƯA CÓ`: Google Drive chặn lượt tải. Tải tay theo [`checkpoints/README.md`](checkpoints/README.md) (bước 2), rồi chạy lại ô 4.
 
@@ -203,7 +229,7 @@ In một bảng, mỗi dòng bắt đầu bằng `[OK  ]`, `[WARN]` hoặc `[FAI
   ```
   [OK  ] scene val có dữ liệu scene-0796, scene-0916 (6/10 scene có file LiDAR); ...
   ```
-  (6/10 là đúng: 4 scene Boston đã bị lọc khỏi bộ data.)
+  (Bộ của đội in 6/10 là đúng: 4 scene Boston đã bị lọc. Bộ data khác thì danh sách scene khác, xem mục A0.)
 - Ba dòng `[WARN]` sau là **bình thường** khi mới bắt đầu, cứ đi tiếp:
 
   | Dòng `[WARN]` | Ý nghĩa | Ai xử lý, khi nào |
@@ -292,7 +318,7 @@ rồi **ô 7**.
 | Người phụ trách vừa sửa code hoặc config trên GitHub | ô 2 (lấy code mới), rồi ô cần chạy |
 
 Hết phiên, Colab xoá `/content`: code, thư viện, dữ liệu đã giải nén. Vì vậy phiên mới phải chạy lại ô 3, ô 4
-(zip và checkpoint vẫn nằm trên Drive nên không phải tải lại). Kết quả trong `runs/` vẫn còn trên Drive.
+(bộ data và checkpoint vẫn nằm trên Drive nên không phải tải lại). Kết quả trong `runs/` vẫn còn trên Drive.
 
 Colab miễn phí giới hạn số giờ dùng GPU mỗi ngày. Chạy xong thì *Runtime* → *Disconnect and delete runtime*.
 Nếu bị báo hết quota GPU, chờ đến hôm sau hoặc dùng tài khoản Google khác.
@@ -333,7 +359,7 @@ rồi chạy lại ô 1 và ô 2.
 
 Đổi vị trí trên Drive: sửa `DRIVE` ở ô 1 **và** `runs_dir`, `checkpoint` trong [`configs/config.colab.yaml`](configs/config.colab.yaml).
 
-Bộ data khác (ví dụ quay lại v1.0-mini đầy đủ): đặt zip mới lên Drive, sửa `DATA_ZIP` ở ô 1. Code không phụ thuộc
+Bộ data khác (ví dụ quay lại v1.0-mini đầy đủ): đặt lên Drive, sửa `DATA` ở ô 1. Code không phụ thuộc
 vào việc lọc: `make-infos` tự bỏ scene không có file, `detect-check` in ra scene val nào còn dữ liệu.
 
 Cấu trúc code, các lệnh `prelabel ...` và workflow theo ngày: xem [README.md](README.md).
@@ -354,9 +380,11 @@ khoảng 20 dòng cuối, và nếu ô 6/7 lỗi thì kèm trường `error` tro
 | `Remote branch ... not found` / không thấy commit mới | 2 | `BRANCH` ở ô 1 sai tên nhánh. Không chắc thì để `main` |
 | Build lỗi, in ra 40 dòng log | 3 | Gửi 40 dòng đó cho người phụ trách. Log đầy đủ: `third_party/OpenPCDet/build.log` |
 | `No such file or directory: 'configs/config.colab.yaml'` | 4–7 | Ô 2 chưa chạy (chưa vào đúng thư mục code): chạy lại từ ô 1 |
-| `Không thấy .../nuscenes_vn_filtered.zip` | 4 | File chưa nằm trong `MyDrive/A015/` hoặc sai tên (còn chữ *Copy of*). Làm lại bước A2 |
+| `Không thấy /content/drive/MyDrive/A015/...` | 4 | Bộ data chưa nằm trong `MyDrive/A015/`, hoặc `DATA` ở ô 1 sai tên (còn chữ *Copy of*?). Làm lại bước A2 |
 | `End-of-central-directory signature not found` / `unzip: cannot find zipfile directory` | 4 | Zip trên Drive bị hỏng hoặc tải lên chưa xong. Xoá file trên Drive, đưa lên lại (bước A2), rồi chạy lại ô 4 |
-| `Trong zip không có v1.0-mini/sample.json` | 4 | Nhầm file zip. Hỏi người phụ trách data đúng file `nuscenes_vn_filtered.zip` |
+| `Bộ data không có v1.0-mini/sample.json` | 4 | Không phải nuScenes v1.0-mini, hoặc thiếu thư mục metadata. Xem yêu cầu ở mục A0, *Dùng bộ data khác* |
+| `chỉ nhận .zip, .tgz, .tar.gz, .tar hoặc thư mục` | 4 | Bộ data nén kiểu khác (`.rar`, `.7z`...): nén lại thành `.zip` |
+| `exist scene num: 0` / `Không có keyframe nào để chạy` | 4, 6 | Bộ data thiếu `samples/LIDAR_TOP` hoặc `sweeps/LIDAR_TOP`. Xem mục A0 |
 | `No space left on device` | 4 | Ổ `/content` đầy: *Runtime* → *Disconnect and delete runtime*, rồi chạy lại từ ô 1 |
 | `... không đúng định dạng OpenPCDet ... make-infos --force` | 5, 6, 7 | Ô 4 chưa chạy xong lệnh tạo infos: chạy lại ô 4 |
 | `checkpoint: ... CHƯA CÓ` | 4 | Tải tay checkpoint theo [`checkpoints/README.md`](checkpoints/README.md), bước 2 |
@@ -370,3 +398,31 @@ khoảng 20 dòng cuối, và nếu ô 6/7 lỗi thì kèm trường `error` tro
 | `Scene không thuộc split val` | 7 | `pilot_split.json` có scene model đã thấy khi train. Báo người chia tập sửa |
 | `sample_token ... không có trong infos mini` | 7 | `pilot_split.json` có keyframe không thuộc v1.0-mini, hoặc thuộc scene Boston đã bị lọc. Báo người chia tập. Nếu nghi file infos tạo dở, thêm một ô chạy `!prelabel make-infos --config {CONFIG} --force` |
 | Mất kết nối giữa chừng | bất kỳ | Phiên mới: chạy lại từ ô 1. Kết quả đã ghi trên Drive vẫn còn |
+
+---
+
+## H. Vì sao không train
+
+Trong dự án này, **"chạy model" không phải "train model"**. Notebook chỉ chạy model đã train sẵn.
+
+- **Model đã học xong:** OpenPCDet đã train CenterPoint trên khoảng 28.000 khung có nhãn của nuScenes; checkpoint
+  là kết quả của lần train đó. Mentor và workflow chốt: dùng checkpoint có sẵn, chỉ inference, không train lại.
+- **Data quá ít:** v1.0-mini có 10 scene (bộ của đội 6 scene, 241 khung). Train trên ngần đó chỉ làm model tệ đi
+  hoặc học thuộc.
+- **Giữ GT sạch:** tập pilot dùng nhãn gốc làm đáp án để so người gán tay với người sửa nhãn nháp. Train (hay chỉnh)
+  model trên các scene đó là cho model xem đáp án, nhãn nháp sẽ tốt giả tạo, phép so mất giá trị.
+- **Model không học được từ data không nhãn:** CenterPoint học có giám sát; LiDAR hay ảnh không kèm nhãn không
+  dùng để train được. Model này cũng chỉ đọc LiDAR, không dùng ảnh camera.
+
+**Được phép chỉnh** (đều ghi vào sổ quyết định của đội, và chốt **trước khi xem GT** của tập pilot):
+
+| Chỉnh gì | Ở đâu | Khi nào |
+|---|---|---|
+| Ngưỡng `score_thresh` | `configs/config.colab.yaml` | Một lần, trước khi chạy pilot (mục D) |
+| Đổi sang CenterPoint-PointPillar | `model_cfg` + `checkpoint` trong config | Chỉ khi GPU thiếu VRAM ([`checkpoints/README.md`](checkpoints/README.md)) |
+
+**Không được chỉnh:** số sweep, voxel size, NMS và các tham số khác của config gốc (code ghi chúng vào
+`meta.original_cfg` để người duyệt kiểm); không train hay fine-tune trên data của đội.
+
+Nếu đội muốn thử train thật, đó là thay đổi phạm vi: cần mentor đồng ý, ghi QĐ, và không được dùng các scene
+pilot để train.

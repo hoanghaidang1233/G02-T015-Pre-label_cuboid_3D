@@ -1,13 +1,14 @@
 # G02-T015 · Pre-label cuboid 3D
 
-Nhãn nháp cuboid 3D cho CVAT: nuScenes v1.0-mini → CenterPoint (OpenPCDet, chỉ inference) → CVAT 3D.
+Nhãn nháp cuboid 3D cho CVAT: nuScenes v1.0-mini → CenterPoint (OpenPCDet, checkpoint có sẵn, chỉ inference,
+không train) → CVAT 3D.
 Annotator sửa nhãn nháp thay vì vẽ từ đầu; pilot đo xem có nhanh hơn mà không kém hơn không.
 
 ## Có gì trong repo
 
 | Thư mục | Nội dung | Người viết | Trạng thái |
 |---|---|---|---|
-| [prelabel-cuboid/](prelabel-cuboid/) | Model CenterPoint: chạy detector trên tập pilot, xuất `preds_filtered.json` | Model CenterPoint: @ | 🛠️ Đang dựng |
+| [prelabel-cuboid/](prelabel-cuboid/) | Model CenterPoint: chạy detector trên tập pilot, xuất `preds_filtered.json` | Model CenterPoint: @ | ✅ Code xong · ⏳ chờ chạy thử trên Colab |
 
 - Chạy trên Google Colab từng bước: [prelabel-cuboid/HUONG-DAN-COLAB.md](prelabel-cuboid/HUONG-DAN-COLAB.md)
 - Phạm vi, workflow theo ngày, cấu trúc code: [prelabel-cuboid/README.md](prelabel-cuboid/README.md)

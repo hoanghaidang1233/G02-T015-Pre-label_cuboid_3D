@@ -14,5 +14,6 @@ Singapore (0061, 0796, 0916, 1077, 1094, 1100); metadata JSON vẫn đủ 10 sce
 cho tập pilot: scene-0796, scene-0916. File infos `.pkl` có sẵn trong zip sai định dạng OpenPCDet,
 `prelabel make-infos` tự phát hiện và tạo lại.
 
-Chạy trên Colab: để `nuscenes_vn_filtered.zip` ở `MyDrive/A015/`; ô 4 của notebook giải nén vào
-`/content/data/nuscenes/v1.0-mini/`. Chạy local thì giải nén sao cho có `data/nuscenes/v1.0-mini/v1.0-mini/sample.json`.
+Chạy trên Colab: để bộ data (file `.zip` / `.tgz` / `.tar` hoặc thư mục) ở `MyDrive/A015/`, điền tên vào `DATA`
+ở ô 1; ô 4 của notebook chép và giải nén vào `/content/data/nuscenes/v1.0-mini/`. Bộ data của người khác cũng
+dùng được nếu là v1.0-mini (đầy đủ hoặc lọc) có đủ `v1.0-mini/*.json`, `samples/LIDAR_TOP`, `sweeps/LIDAR_TOP`. Chạy local thì giải nén sao cho có `data/nuscenes/v1.0-mini/v1.0-mini/sample.json`.

@@ -35,5 +35,10 @@ Cấu trúc JSON: xem docstring trong [`src/prelabel/detector/schema.py`](../src
 ## pilot_split.json (đầu vào, người khác giao)
 
 ```json
-{"frames": [{"sample_token": "…", "scene": "scene-0103", "half": "A"}]}
+{"frames": [{"sample_token": "…", "scene": "scene-0796", "half": "A", "block": "0796-1"}]}
 ```
+
+- `scene` chỉ để người đọc; code tra scene thật trong metadata `sample.json` / `scene.json`.
+  Mọi scene phải là scene val chính thức có dữ liệu (bộ của đội: scene-0796, scene-0916).
+- `half`: `A` hoặc `B` (nửa của thiết kế chéo). `block` (tuỳ chọn): mã khối keyframe liền kề, để bước report
+  bootstrap theo khối. Có thêm trường khác cũng không làm `detect` lỗi.

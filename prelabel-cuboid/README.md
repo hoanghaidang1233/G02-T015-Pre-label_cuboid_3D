@@ -1,7 +1,9 @@
 # prelabel-cuboid
 
-**Phạm vi thư mục này:** chỉ phần model — dựng CenterPoint (OpenPCDet) chạy trên nuScenes v1.0-mini
-(bản đội lọc chỉ Singapore, `nuscenes_vn_filtered.zip`: 6 scene, 241 keyframe) và sinh nhãn nháp cuboid 3D. Chia tập pilot, đưa lên CVAT, round-trip, đánh giá là việc của người khác;
+**Phạm vi thư mục này:** chỉ phần model — chạy CenterPoint (OpenPCDet) **đã train sẵn** trên nuScenes v1.0-mini
+(đầy đủ hoặc đã lọc; bộ của đội là `nuscenes_vn_filtered.zip`, chỉ Singapore: 6 scene, 241 keyframe) để sinh
+nhãn nháp cuboid 3D. **Chỉ inference, không train** (lý do: [HUONG-DAN-COLAB.md, mục H](HUONG-DAN-COLAB.md#h-vì-sao-không-train)).
+Chia tập pilot, đưa lên CVAT, round-trip, đánh giá là việc của người khác;
 thư mục này chỉ nhận `pilot_split.json` vào và giao `preds_filtered.json` ra.
 
 **Chạy trên Google Colab từng bước: xem [HUONG-DAN-COLAB.md](HUONG-DAN-COLAB.md).**
@@ -43,7 +45,7 @@ prelabel-cuboid/
 | Khi | Việc | Lệnh / file | Xong khi |
 |---|---|---|---|
 | 30/11–1/12 | Cài OpenPCDet, spconv, devkit trên Colab | notebook ô 1–3 | `detect-check` hết FAIL phần thư viện |
-| 30/11–1/12 | Đưa `nuscenes_vn_filtered.zip` lên Drive; giải nén, tải checkpoint, tạo infos | notebook ô 4 | `detect-check` hết FAIL |
+| 30/11–1/12 | Đưa bộ data lên Drive (`DATA` ở ô 1); giải nén, tải checkpoint, tạo infos | notebook ô 4 | `detect-check` hết FAIL |
 | **hết 1/12** | Chạy thử 1 keyframe mini | `prelabel detect --run-id smoke --all-mini --limit 1` | có `runs/smoke/preds_raw.json`, số hộp hợp lý |
 | 2/12 | Chốt `score_thresh` **trước khi xem GT**, ghi QĐ | `so-quyet-dinh.md` (repo A-015) → `score_thresh_decision` | config có mã QĐ |
 | 2/12 | Ghim checkpoint cho cả đội | `checkpoint_sha256` trong config | `detect-check` OK sha256 |
@@ -65,7 +67,7 @@ Code viết và commit ở repo; chạy bằng [notebooks/colab_detect.ipynb](no
 
 | Ở đâu | Có gì | Ghi chú |
 |---|---|---|
-| Google Drive `MyDrive/A015/` | `nuscenes_vn_filtered.zip`, `checkpoints/`, `runs/` | còn lại giữa các phiên Colab |
+| Google Drive `MyDrive/A015/` | bộ data (`DATA`: `.zip` / `.tgz` / thư mục), `checkpoints/`, `runs/` | còn lại giữa các phiên Colab |
 | `/content/data/nuscenes/v1.0-mini` | dữ liệu giải nén + infos .pkl | mất khi hết phiên, notebook tạo lại (2–4 phút) |
 | `/content/G02-T015-Pre-label_cuboid_3D` | code clone từ GitHub; OpenPCDet clone vào `third_party/` | mất khi hết phiên |
 
@@ -90,8 +92,8 @@ Thời gian inference đo trên T4 phải ghi rõ là T4 khi báo cáo.
 ## Nguyên tắc
 
 - Chỉ inference với checkpoint có sẵn, giữ nguyên config gốc (số sweep, voxel size, NMS); các giá trị này
-  được ghi vào `meta.original_cfg` để người duyệt kiểm. Không train lại, không fine-tune: 10 scene mini quá ít,
-  và 6/10 scene đã nằm trong tập train của checkpoint.
+  được ghi vào `meta.original_cfg` để người duyệt kiểm. Không train lại, không fine-tune: mini quá ít
+  (10 scene, bộ của đội 6), và mọi scene ngoài 0103, 0553, 0796, 0916 đã nằm trong tập train của checkpoint.
 - `score_thresh` chốt **trước khi xem GT**. Bảng nhạy cảm chỉ để mô tả, không dùng để chỉnh lại ngưỡng.
 - Mọi scene pilot phải thuộc split val chính thức: scene-0103, 0553, 0796, 0916 (tra trong metadata gốc
   `sample.json`/`scene.json`, không tin trường `scene` trong `pilot_split.json`). Bộ data chỉ Singapore
@@ -106,7 +108,8 @@ Thời gian inference đo trên T4 phải ghi rõ là T4 khi báo cáo.
 
 ## Giới hạn
 
-- Checkpoint huấn luyện trên nuScenes train; kết quả trên 4 scene val mini không đại diện cho dữ liệu khác.
+- Checkpoint huấn luyện trên nuScenes train; kết quả trên các scene val mini (bộ của đội: chỉ 0796, 0916,
+  đều ở Singapore) không đại diện cho dữ liệu khác.
 - GT nuScenes có vật thể gần như không có điểm LiDAR; đã lọc `num_lidar_pts >= 1`, tầm 50 m.
 
 ## Người viết
