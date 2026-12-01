@@ -10,10 +10,7 @@ PCDET_COMMIT=233f849829b6ac19afb8af8837a0246890908755   # giữ khớp với PCD
 python -c "import torch; assert torch.cuda.is_available(), 'Chưa bật GPU: Runtime > Change runtime type > GPU'"
 command -v nvcc >/dev/null || { echo "Không thấy nvcc (CUDA toolkit) để build CUDA ops"; exit 1; }
 
-# 1. Code OpenPCDet: lấy từ submodule; nếu repo chưa có submodule thì clone. Luôn về đúng commit đã ghim.
-if [ ! -f "$PCDET/setup.py" ]; then
-  git submodule update --init "$PCDET" 2>/dev/null || true
-fi
+# 1. Code OpenPCDet: clone nếu chưa có, luôn về đúng commit đã ghim.
 if [ ! -f "$PCDET/setup.py" ]; then
   rm -rf "$PCDET"
   git clone -q https://github.com/open-mmlab/OpenPCDet.git "$PCDET"

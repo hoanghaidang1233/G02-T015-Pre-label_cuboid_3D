@@ -14,7 +14,8 @@ detector:
   model_cfg: cfgs/nuscenes_models/cbgs_voxel0075_res3d_centerpoint.yaml
   checkpoint: /content/drive/MyDrive/A015/checkpoints/centerpoint_voxel0075_nusc.pth
   checkpoint_sha256:            # điền sau khi tải, giống configs/config.yaml
+  # Ngưỡng chung: CHỐT TRƯỚC KHI XEM GT, ghi vào so-quyet-dinh.md (repo A-015), sau đó không đổi
   score_thresh: 0.3
   score_thresh_decision:        # mã QĐ đã chốt ngưỡng; bắt buộc khi chạy tập pilot
   sensitivity_thresholds: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
-  seed: 0
+  seed: 0                       # shuffle_points dùng np.random; seed theo từng frame để chạy lại ra cùng kết quả

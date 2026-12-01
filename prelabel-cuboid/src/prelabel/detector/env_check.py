@@ -59,7 +59,7 @@ def run_checks(cfg: RunCfg, with_checksum: bool = True) -> list:
         add(c == PCDET_COMMIT, "OpenPCDet commit", c[:10] + ("" if c == PCDET_COMMIT else f" (đã ghim {PCDET_COMMIT[:10]})"),
             warn=True)
     else:
-        add(False, "OpenPCDet", f"{d.pcdet_root} trống: git submodule update --init")
+        add(False, "OpenPCDet", f"chưa có {d.pcdet_root}: chạy scripts/setup_colab.sh")
     add((d.pcdet_root / "tools" / d.model_cfg).exists(), "model_cfg", str(d.model_cfg))
 
     # Checkpoint

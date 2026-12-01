@@ -2,19 +2,19 @@ name: prelabel-cuboid tests
 
 on:
   pull_request:
-    paths: ["source-tool/prelabel-cuboid/**", ".github/workflows/prelabel-tests.yml"]
+    paths: ["prelabel-cuboid/**", ".github/workflows/prelabel-tests.yml"]
   push:
     branches: [main]
-    paths: ["source-tool/prelabel-cuboid/**"]
+    paths: ["prelabel-cuboid/**"]
 
 jobs:
   pytest:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: source-tool/prelabel-cuboid
+        working-directory: prelabel-cuboid
     steps:
-      - uses: actions/checkout@v4   # không lấy submodule OpenPCDet: test không cần GPU
+      - uses: actions/checkout@v4   # test không cần OpenPCDet hay GPU (pcdet được giả lập)
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"

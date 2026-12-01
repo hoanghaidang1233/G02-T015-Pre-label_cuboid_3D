@@ -13,8 +13,8 @@ prelabel-cuboid/
 ├── README.md
 ├── pyproject.toml              ← gói `prelabel`, lệnh `prelabel ...`
 ├── configs/
-│   ├── config.yaml             ← đường dẫn, model, checkpoint, ngưỡng chung (máy local)
-│   ├── config.colab.yaml       ← như trên, đường dẫn cho Colab + Google Drive
+│   ├── config.colab.yaml       ← config dùng trên Colab (đường dẫn Drive + /content)
+│   ├── config.yaml             ← như trên, cho máy Linux có GPU tự cài
 │   └── pilot_split.json        ← đầu vào, người khác giao (danh sách keyframe pilot)
 ├── docs/CONVENTIONS.md         ← hệ toạ độ và định dạng file đầu ra của model
 ├── src/prelabel/
@@ -34,7 +34,7 @@ prelabel-cuboid/
 ├── tests/                      ← pytest, không cần GPU (luồng detect chạy với pcdet giả lập); CI: .github/workflows/prelabel-tests.yml
 ├── data/          (gitignore)  ← nuScenes v1.0-mini
 ├── checkpoints/   (gitignore)  ← checkpoint CenterPoint
-├── third_party/OpenPCDet/      ← git submodule, ghim commit 233f849
+├── third_party/OpenPCDet/ (gitignore) ← setup_colab.sh clone về, ghim commit 233f849
 └── runs/          (gitignore)  ← runs/<id>/ kết quả mỗi lần chạy
 ```
 
@@ -43,9 +43,9 @@ prelabel-cuboid/
 | Khi | Việc | Lệnh / file | Xong khi |
 |---|---|---|---|
 | 30/11–1/12 | Cài OpenPCDet, spconv, devkit trên Colab | notebook ô 1–3 | `detect-check` hết FAIL phần thư viện |
-| 30/11–1/12 | Đưa mini + checkpoint lên Drive, tạo infos | notebook ô 4 (`prelabel make-infos`) | `detect-check` hết FAIL |
+| 30/11–1/12 | Đưa `v1.0-mini.tgz` lên Drive; giải nén, tải checkpoint, tạo infos | notebook ô 4 | `detect-check` hết FAIL |
 | **hết 1/12** | Chạy thử 1 keyframe mini | `prelabel detect --run-id smoke --all-mini --limit 1` | có `runs/smoke/preds_raw.json`, số hộp hợp lý |
-| 2/12 | Chốt `score_thresh` **trước khi xem GT**, ghi QĐ | `so-quyet-dinh.md` → `score_thresh_decision` | config có mã QĐ |
+| 2/12 | Chốt `score_thresh` **trước khi xem GT**, ghi QĐ | `so-quyet-dinh.md` (repo A-015) → `score_thresh_decision` | config có mã QĐ |
 | 2/12 | Ghim checkpoint cho cả đội | `checkpoint_sha256` trong config | `detect-check` OK sha256 |
 | 2–6/12 | Chạy trên tập pilot (khi có `pilot_split.json`) | `prelabel detect --run-id pilot-01` | `status.json` → `detect: done`; giao `preds_filtered.json` |
 | 2–6/12 | Bảng nhạy cảm ngưỡng (mô tả) | `prelabel detect-sensitivity --run-id pilot-01` | `threshold_sensitivity.csv` |
@@ -61,13 +61,13 @@ Kết quả lặp lại được: config gốc bật `shuffle_points` khi test (
 ## Chạy trên Google Colab
 
 Code viết và commit ở repo; chạy bằng [notebooks/colab_detect.ipynb](notebooks/colab_detect.ipynb)
-(File → Upload notebook trên Colab, hoặc mở từ GitHub). Vòng làm việc: sửa code → push → chạy lại ô 2 (git pull) → chạy lại lệnh.
+(File → Upload notebook trên Colab, hoặc mở từ GitHub). Vòng làm việc: sửa code → push → chạy lại ô 2 (lấy code mới) → chạy lại lệnh.
 
 | Ở đâu | Có gì | Ghi chú |
 |---|---|---|
 | Google Drive `MyDrive/A015/` | `v1.0-mini.tgz`, `checkpoints/`, `runs/` | còn lại giữa các phiên Colab |
-| `/content/data/nuscenes/v1.0-mini` | dữ liệu giải nén + infos .pkl | mất khi hết phiên, notebook tạo lại (khoảng 1–2 phút) |
-| `/content/A-015` | code clone từ GitHub (kèm submodule OpenPCDet) | |
+| `/content/data/nuscenes/v1.0-mini` | dữ liệu giải nén + infos .pkl | mất khi hết phiên, notebook tạo lại (2–4 phút) |
+| `/content/G02-T015-Pre-label_cuboid_3D` | code clone từ GitHub; OpenPCDet clone vào `third_party/` | mất khi hết phiên |
 
 `scripts/setup_colab.sh` (5–10 phút mỗi phiên): chọn `spconv-cu<CUDA của torch>`, cài `nuscenes-devkit==1.0.5`
 (`--no-deps`), không cài lại numpy/numba có sẵn của Colab, build CUDA ops của OpenPCDet cho đúng GPU đang có.
@@ -82,7 +82,7 @@ Thời gian inference đo trên T4 phải ghi rõ là T4 khi báo cáo.
 
 ## Đầu vào / đầu ra
 
-- Vào: `data/nuscenes/v1.0-mini`, `configs/pilot_split.json`, checkpoint.
+- Vào: nuScenes v1.0-mini (`data.nusc_root` trong config), `configs/pilot_split.json`, checkpoint.
 - Ra (`runs/<id>/`): `preds_raw.json`, `preds_filtered.json`, `run_config.yaml`, `detect.log`,
   `status.json` (trạng thái, số hộp, thời gian inference mean/median/p95), `threshold_sensitivity.csv`.
   Định dạng: [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
